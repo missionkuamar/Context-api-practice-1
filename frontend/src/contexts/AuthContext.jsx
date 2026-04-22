@@ -2,6 +2,7 @@ import { createContext, useContext, useState, useEffect } from 'react';
 import axios from 'axios';
 import toast from 'react-hot-toast';
 
+const API_URL = 'https://task-create-web.vercel.app';
 const AuthContext = createContext();
 
 export const useAuth = () => {
@@ -17,25 +18,23 @@ export const AuthProvider = ({ children }) => {
   const [loading, setLoading] = useState(true);
   const [token, setToken] = useState(localStorage.getItem('token'));
 
-  // Set axios default headers
-  if (token) {
-    axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
-  }
-
+  // ✅ Set axios header properly
   useEffect(() => {
     if (token) {
+      axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
       fetchUser();
     } else {
+      delete axios.defaults.headers.common['Authorization'];
       setLoading(false);
     }
   }, [token]);
 
   const fetchUser = async () => {
     try {
-      const response = await axios.get('http://localhost:5000/api/auth/me');
-      setUser(response.data.data);
+      const res = await axios.get(`${API_URL}/api/auth/me`);
+      setUser(res.data.data);
     } catch (error) {
-      console.error('Error fetching user:', error);
+      console.error(error);
       logout();
     } finally {
       setLoading(false);
@@ -44,12 +43,13 @@ export const AuthProvider = ({ children }) => {
 
   const register = async (userData) => {
     try {
-      const response = await axios.post('http://localhost:5000/api/auth/register', userData);
-      const { token, user } = response.data;
+      const res = await axios.post(`${API_URL}/api/auth/register`, userData);
+      const { token, user } = res.data;
+
       localStorage.setItem('token', token);
-      axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
       setToken(token);
       setUser(user);
+
       toast.success('Registration successful!');
       return true;
     } catch (error) {
@@ -60,12 +60,13 @@ export const AuthProvider = ({ children }) => {
 
   const login = async (email, password) => {
     try {
-      const response = await axios.post('http://localhost:5000/api/auth/login', { email, password });
-      const { token, user } = response.data;
+      const res = await axios.post(`${API_URL}/api/auth/login`, { email, password });
+      const { token, user } = res.data;
+
       localStorage.setItem('token', token);
-      axios.defaults.headers.common['Authorization'] = `Bearer ${token}`;
       setToken(token);
       setUser(user);
+
       toast.success('Login successful!');
       return true;
     } catch (error) {
@@ -76,7 +77,6 @@ export const AuthProvider = ({ children }) => {
 
   const logout = () => {
     localStorage.removeItem('token');
-    delete axios.defaults.headers.common['Authorization'];
     setToken(null);
     setUser(null);
     toast.success('Logged out successfully');
@@ -85,12 +85,13 @@ export const AuthProvider = ({ children }) => {
   const uploadAvatar = async (file) => {
     const formData = new FormData();
     formData.append('avatar', file);
-    
+
     try {
-      const response = await axios.put('http://localhost:5000/api/auth/avatar', formData, {
-        headers: { 'Content-Type': 'multipart/form-data' }
+      const res = await axios.put(`${API_URL}/api/auth/avatar`, formData, {
+        headers: { 'Content-Type': 'multipart/form-data' },
       });
-      setUser(response.data.data);
+
+      setUser(res.data.data);
       toast.success('Avatar uploaded successfully!');
       return true;
     } catch (error) {
@@ -99,20 +100,20 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
-  const value = {
-    user,
-    loading,
-    register,
-    login,
-    logout,
-    uploadAvatar,
-    isAuthenticated: !!user,
-    isAdmin: user?.role === 'admin',
-    isModerator: user?.role === 'moderator',
-  };
-
   return (
-    <AuthContext.Provider value={value}>
+    <AuthContext.Provider
+      value={{
+        user,
+        loading,
+        register,
+        login,
+        logout,
+        uploadAvatar,
+        isAuthenticated: !!user,
+        isAdmin: user?.role === 'admin',
+        isModerator: user?.role === 'moderator',
+      }}
+    >
       {children}
     </AuthContext.Provider>
   );

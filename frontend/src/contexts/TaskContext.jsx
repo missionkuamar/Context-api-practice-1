@@ -3,6 +3,7 @@ import axios from 'axios';
 import toast from 'react-hot-toast';
 import { useAuth } from './AuthContext';
 
+const API_URL = 'https://task-create-web.vercel.app';
 const TaskContext = createContext();
 
 export const useTasks = () => {
@@ -17,19 +18,22 @@ export const TaskProvider = ({ children }) => {
   const [tasks, setTasks] = useState([]);
   const [loading, setLoading] = useState(false);
   const [filter, setFilter] = useState('all');
+
   const { isAuthenticated } = useAuth();
 
   useEffect(() => {
     if (isAuthenticated) {
       fetchTasks();
+    } else {
+      setTasks([]);
     }
   }, [isAuthenticated]);
 
   const fetchTasks = async () => {
     setLoading(true);
     try {
-      const response = await axios.get('http://localhost:5000/api/tasks');
-      setTasks(response.data.data);
+      const res = await axios.get(`${API_URL}/api/tasks`);
+      setTasks(res.data.data);
     } catch (error) {
       toast.error('Failed to fetch tasks');
     } finally {
@@ -40,16 +44,18 @@ export const TaskProvider = ({ children }) => {
   const createTask = async (taskData) => {
     try {
       const formData = new FormData();
-      Object.keys(taskData).forEach(key => {
-        if (taskData[key] !== undefined && taskData[key] !== null) {
-          formData.append(key, taskData[key]);
+
+      Object.entries(taskData).forEach(([key, value]) => {
+        if (value !== undefined && value !== null) {
+          formData.append(key, value);
         }
       });
-      
-      const response = await axios.post('http://localhost:5000/api/tasks', formData, {
-        headers: { 'Content-Type': 'multipart/form-data' }
+
+      const res = await axios.post(`${API_URL}/api/tasks`, formData, {
+        headers: { 'Content-Type': 'multipart/form-data' },
       });
-      setTasks([response.data.data, ...tasks]);
+
+      setTasks(prev => [res.data.data, ...prev]);
       toast.success('Task created successfully!');
       return true;
     } catch (error) {
@@ -61,16 +67,21 @@ export const TaskProvider = ({ children }) => {
   const updateTask = async (id, taskData) => {
     try {
       const formData = new FormData();
-      Object.keys(taskData).forEach(key => {
-        if (taskData[key] !== undefined && taskData[key] !== null) {
-          formData.append(key, taskData[key]);
+
+      Object.entries(taskData).forEach(([key, value]) => {
+        if (value !== undefined && value !== null) {
+          formData.append(key, value);
         }
       });
-      
-      const response = await axios.put(`http://localhost:5000/api/tasks/${id}`, formData, {
-        headers: { 'Content-Type': 'multipart/form-data' }
+
+      const res = await axios.put(`${API_URL}/api/tasks/${id}`, formData, {
+        headers: { 'Content-Type': 'multipart/form-data' },
       });
-      setTasks(tasks.map(task => task._id === id ? response.data.data : task));
+
+      setTasks(prev =>
+        prev.map(task => (task._id === id ? res.data.data : task))
+      );
+
       toast.success('Task updated successfully!');
       return true;
     } catch (error) {
@@ -81,8 +92,8 @@ export const TaskProvider = ({ children }) => {
 
   const deleteTask = async (id) => {
     try {
-      await axios.delete(`http://localhost:5000/api/tasks/${id}`);
-      setTasks(tasks.filter(task => task._id !== id));
+      await axios.delete(`${API_URL}/api/tasks/${id}`);
+      setTasks(prev => prev.filter(task => task._id !== id));
       toast.success('Task deleted successfully!');
       return true;
     } catch (error) {
@@ -92,27 +103,32 @@ export const TaskProvider = ({ children }) => {
   };
 
   const getFilteredTasks = () => {
-    if (filter === 'all') return tasks;
-    if (filter === 'completed') return tasks.filter(task => task.status === 'completed');
-    if (filter === 'pending') return tasks.filter(task => task.status === 'pending');
-    if (filter === 'in-progress') return tasks.filter(task => task.status === 'in-progress');
-    return tasks;
-  };
-
-  const value = {
-    tasks,
-    loading,
-    filter,
-    setFilter,
-    createTask,
-    updateTask,
-    deleteTask,
-    fetchTasks,
-    getFilteredTasks,
+    switch (filter) {
+      case 'completed':
+        return tasks.filter(t => t.status === 'completed');
+      case 'pending':
+        return tasks.filter(t => t.status === 'pending');
+      case 'in-progress':
+        return tasks.filter(t => t.status === 'in-progress');
+      default:
+        return tasks;
+    }
   };
 
   return (
-    <TaskContext.Provider value={value}>
+    <TaskContext.Provider
+      value={{
+        tasks,
+        loading,
+        filter,
+        setFilter,
+        createTask,
+        updateTask,
+        deleteTask,
+        fetchTasks,
+        getFilteredTasks,
+      }}
+    >
       {children}
     </TaskContext.Provider>
   );

@@ -23,7 +23,7 @@ app.use(cookieParser());
 
 // Enable CORS
 app.use(cors({
-  origin: 'https://task-create-web-st6u-iota.vercel.app || http://localhost:3000',
+  origin: 'https://task-create-web.vercel.app || http://localhost:3000',
   credentials: true,
   methods: 'GET, POST, PUT, DELETE',
 }));
